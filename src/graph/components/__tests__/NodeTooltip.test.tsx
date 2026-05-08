@@ -252,6 +252,69 @@ test('shows Failed indicator when clipboard write rejects', async () => {
   }
 })
 
+test('long string[] values stay within tooltip bounds (no horizontal overflow)', async () => {
+  // Regression: a string[] property containing long, unbreakable tokens
+  // (joined with ", ") used to overflow the tooltip card horizontally,
+  // because the value <span> sat in a flex row with default min-width:auto
+  // and could grow past the parent. The fix is min-w-0 on the value span,
+  // which lets `break-words` actually wrap long tokens.
+  //
+  // Component tests don't load Tailwind's stylesheet, so we inject the
+  // exact rules this layout depends on into the document for this test.
+  const style = document.createElement('style')
+  style.textContent = `
+    [data-testid="node-tooltip"] { box-sizing: border-box; padding: 12px; }
+    [data-testid="node-tooltip"] .space-y-1\\.5 > div { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; }
+    [data-testid="node-tooltip"] .space-y-1\\.5 > div > span:first-child { flex-shrink: 0; }
+    [data-testid="node-tooltip"] .min-w-0 { min-width: 0; }
+    [data-testid="node-tooltip"] .break-words { overflow-wrap: break-word; }
+  `
+  document.head.appendChild(style)
+  try {
+    const longArrayColumns: PropertyColumns = {
+      categoriesNew: [
+        [
+          'AGENT',
+          'AI_AND_ML',
+          'ANALYZE_SENTIMENT',
+          'BRAND_MONITORING',
+          'RESEARCH_MARKETS_AND_COMPETITORS',
+          'SEO_ANALYTICS',
+          'TRACK_COMPETITORS',
+        ],
+        undefined,
+      ],
+    }
+    const longArrayMetas: PropertyMeta[] = [{ key: 'categoriesNew', type: 'string[]' }]
+    const screen = await render(
+      <NodeTooltip
+        nodeId="n1"
+        screenPosition={{ x: 100, y: 100 }}
+        nodeIndexMap={nodeIndexMap}
+        nodeLabels={nodeLabels}
+        propertyColumns={longArrayColumns}
+        propertyMetas={longArrayMetas}
+        nodePropertiesMetadata={undefined}
+        canvasBounds={canvasBounds}
+        analysisPropertyKey={null}
+        onClose={vi.fn()}
+      />,
+    )
+    const tooltip = screen.container.querySelector('[data-testid="node-tooltip"]') as HTMLElement
+    expect(tooltip).not.toBeNull()
+    const valueEl = tooltip.querySelector(
+      'div.space-y-1\\.5 > div > span:last-child',
+    ) as HTMLElement
+    expect(valueEl).not.toBeNull()
+    const tooltipBox = tooltip.getBoundingClientRect()
+    const valueBox = valueEl.getBoundingClientRect()
+    expect(valueBox.left).toBeGreaterThanOrEqual(tooltipBox.left)
+    expect(valueBox.right).toBeLessThanOrEqual(tooltipBox.right)
+  } finally {
+    style.remove()
+  }
+})
+
 test('shows No properties when no metas', async () => {
   const screen = await render(
     <NodeTooltip

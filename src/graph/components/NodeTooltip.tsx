@@ -254,7 +254,7 @@ export function NodeTooltip({
                   </span>
                   {desc && <HelpPopover>{desc}</HelpPopover>}
                 </span>
-                <span className={`break-words text-right text-xs ${isAnalysisProperty ? 'font-bold text-slate-900' : 'text-slate-800'}`}>
+                <span className={`min-w-0 break-words text-right text-xs ${isAnalysisProperty ? 'font-bold text-slate-900' : 'text-slate-800'}`}>
                   {formatValue(value, meta.type)}
                 </span>
               </div>
